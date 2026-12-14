@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Environment files (real keys must never be committed)
+.env
+.env.*
+!.env.example
+
+# Vercel and OS files
+.vercel/
+.DS_Store
+
+# Logs
+*.log

@@ -1,8 +1,12 @@
 import { LIMITS } from '../lib/limits.js';
-import { DEFAULT_MODEL } from '../lib/gemini.js';
+import { DEFAULT_MODEL } from '../lib/openrouter.js';
 import { runAnalysis, toAiError } from '../lib/runAnalysis.js';
 
-// POST /api/analyze. Never log resume text, job-description text, or API keys.
+// POST /api/analyze
+// Body: { resumeText: string, jobDescription: string }
+// Response 200: { analysis, model }   Error: { error: { code, message } }
+// Never logs resume or job description content. Logs error codes only.
+
 function send(res, status, body) {
   res.status(status).setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
@@ -16,7 +20,11 @@ function fail(res, status, code, message) {
 function parseBody(body) {
   if (body && typeof body === 'object') return body;
   if (typeof body === 'string') {
-    try { return JSON.parse(body); } catch { return null; }
+    try {
+      return JSON.parse(body);
+    } catch {
+      return null;
+    }
   }
   return null;
 }
@@ -27,12 +35,16 @@ export default async function handler(req, res) {
     return fail(res, 405, 'METHOD_NOT_ALLOWED', 'Use POST to analyze a resume.');
   }
 
-  const apiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim();
-  if (!apiKey) return fail(res, 500, 'SERVER_CONFIG', 'The server is not configured yet. The site owner must set GEMINI_API_KEY.');
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) {
+    return fail(res, 500, 'SERVER_CONFIG', 'The server is not configured yet. The site owner must set OPENROUTER_API_KEY.');
+  }
+  const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
 
-  const model = (process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim()) || DEFAULT_MODEL;
   const body = parseBody(req.body);
-  if (!body) return fail(res, 400, 'INVALID_REQUEST', 'The request could not be read. Refresh the page and try again.');
+  if (!body) {
+    return fail(res, 400, 'INVALID_REQUEST', 'The request could not be read. Refresh the page and try again.');
+  }
 
   const resumeText = typeof body.resumeText === 'string' ? body.resumeText.trim() : '';
   const jobDescription = typeof body.jobDescription === 'string' ? body.jobDescription.trim() : '';
@@ -46,27 +58,19 @@ export default async function handler(req, res) {
     return fail(res, 413, 'RESUME_TOO_LONG', 'The resume text is too long. Shorten the resume and try again.');
   }
   if (jobDescription.length < LIMITS.jdMinChars) {
-    return fail(res, 400, 'JOB_DESCRIPTION_TOO_SHORT', 'The job description needs at least ' + LIMITS.jdMinChars + ' characters.');
+    return fail(res, 400, 'JOB_DESCRIPTION_TOO_SHORT', `The job description needs at least ${LIMITS.jdMinChars} characters.`);
   }
   if (jobDescription.length > LIMITS.jdMaxChars) {
-    return fail(res, 413, 'JOB_DESCRIPTION_TOO_LONG', 'The job description is longer than ' + LIMITS.jdMaxChars.toLocaleString() + ' characters. Remove extra text and try again.');
+    return fail(res, 413, 'JOB_DESCRIPTION_TOO_LONG', `The job description is longer than ${LIMITS.jdMaxChars.toLocaleString()} characters. Remove extra text and try again.`);
   }
 
-  const startedAt = Date.now();
   try {
     const result = await runAnalysis({ apiKey, model, resumeText, jobDescription });
-    console.info('analyze completed: duration_ms=' + (Date.now() - startedAt) + ' model=' + model);
     return send(res, 200, result);
   } catch (err) {
     const aiError = toAiError(err);
-    const safeDiagnostics = aiError.diagnostics ? JSON.stringify(aiError.diagnostics) : '{}';
     console.error(
-      'analyze failed: code=' + aiError.code +
-      ' status=' + aiError.status +
-      (aiError.upstreamStatus ? ' upstream=' + aiError.upstreamStatus : '') +
-      ' duration_ms=' + (Date.now() - startedAt) +
-      ' model=' + model +
-      ' diagnostics=' + safeDiagnostics
+      `analyze failed: code=${aiError.code} status=${aiError.status}${aiError.upstreamStatus ? ` upstream=${aiError.upstreamStatus}` : ''} model=${model}`
     );
     return fail(res, aiError.status, aiError.code, aiError.message);
   }

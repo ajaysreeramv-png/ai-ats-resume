@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 import {
   CheckCircle2,
   FileSearch,
@@ -84,56 +86,211 @@ function Bar({ value }) {
   );
 }
 
-function DashboardPreview() {
-  return (
-    <div className="relative mx-auto w-full max-w-lg rise" style={{ animationDelay: '150ms' }} aria-hidden="true">
-      <div className="absolute -inset-8 -z-10 rounded-[3rem] bg-gradient-to-br from-accent/35 via-blue/15 to-transparent blur-3xl" />
-      <div className="card overflow-hidden p-0">
-        <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-bad/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-ok/70" />
-          <span className="ml-3 text-xs text-muted">ResumeIQ · Example report</span>
-        </div>
 
-        <div className="grid items-center gap-6 p-6 sm:grid-cols-[auto_1fr]">
-          <ScoreRing score={84} size={150} stroke={12} label="Example ATS score" />
-          <div className="space-y-5">
-            <div>
-              <div className="mb-2 flex justify-between text-xs text-muted">
-                <span>Skills match</span>
-                <span className="font-semibold text-ink">78%</span>
-              </div>
-              <Bar value={78} />
-            </div>
-            <div>
-              <div className="mb-2 flex justify-between text-xs text-muted">
-                <span>Keywords found</span>
-                <span className="font-semibold text-ink">12 of 15</span>
-              </div>
-              <Bar value={80} />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <span className="chip bg-accent/15 text-glow">React</span>
-              <span className="chip bg-accent/15 text-glow">JavaScript</span>
-              <span className="chip border border-dashed border-line text-ink">Vitest</span>
-            </div>
+
+
+function DashboardPreview() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (progress >= 100) {
+      const reset = setTimeout(() => setProgress(0), 2500);
+      return () => clearTimeout(reset);
+    }
+
+    const timer = setInterval(() => {
+      setProgress((value) => Math.min(value + 1, 100));
+    }, 45);
+
+    return () => clearInterval(timer);
+  }, [progress]);
+
+  const score = Math.round(progress * 0.84);
+
+  const stage =
+    progress < 25 ? 'Reading resume'
+    : progress < 50 ? 'Extracting keywords'
+    : progress < 75 ? 'Matching job requirements'
+    : progress < 100 ? 'Calculating ATS score'
+    : 'Analysis complete';
+
+  const checks = [
+    { name: 'Resume structure', value: Math.min(100, progress * 1.3) },
+    { name: 'Keyword matching', value: Math.min(100, progress * 1.1) },
+    { name: 'Technical skills', value: Math.min(100, progress * 0.95) },
+  ];
+
+  return (
+    <div className="pro-scanner">
+
+      <div className="scanner-glow" />
+
+      {/* Resume document */}
+      <div className="pro-resume">
+
+        <div className="pro-resume-header">
+          <div className="pro-resume-name">Taylor Foster</div>
+          <div className="pro-resume-role">Software Engineer</div>
+          <div className="pro-resume-contact">
+            Chennai, India · example@email.com
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-line p-6">
-          {PREVIEW_ACTIONS.map((a) => (
-            <div key={a.text} className="flex items-start gap-3 rounded-xl bg-surface/60 p-3.5">
-              <span
-                className={`chip shrink-0 ${a.priority === 'High' ? 'bg-accent text-white' : 'bg-blue/15 text-blue'}`}
-              >
-                {a.priority}
-              </span>
-              <span className="text-sm leading-relaxed text-ink/90">{a.text}</span>
+        <div className="pro-resume-body">
+          <div className="pro-resume-main">
+            <strong>PROFESSIONAL SUMMARY</strong>
+            <div className="pro-line wide" />
+            <div className="pro-line" />
+            <div className="pro-line medium" />
+
+            <strong>WORK EXPERIENCE</strong>
+            <div className="pro-line wide" />
+            <div className="pro-line" />
+            <div className="pro-line medium" />
+            <div className="pro-line short" />
+
+            <strong>PROJECTS</strong>
+            <div className="pro-line wide" />
+            <div className="pro-line medium" />
+          </div>
+
+          <div className="pro-resume-side">
+            <strong>TECHNICAL SKILLS</strong>
+            <div className="pro-skill-tags">
+              <span>React</span>
+              <span>JS</span>
+              <span>Python</span>
+              <span>SQL</span>
+            </div>
+
+            <strong>EDUCATION</strong>
+            <div className="pro-line wide" />
+            <div className="pro-line medium" />
+
+            <strong>ACHIEVEMENTS</strong>
+            <div className="pro-line wide" />
+            <div className="pro-line" />
+          </div>
+        </div>
+
+        <div
+          className="pro-scan-line"
+          style={{ top: `${progress}%` }}
+        />
+      </div>
+
+      {/* Grader machine */}
+      <div className="pro-grader">
+
+        <div className="pro-grader-heading">
+          <Sparkles size={19} />
+          <span>RESUMEIQ</span>
+        </div>
+
+        <p className="pro-grader-label">LIVE ATS SCORE</p>
+
+        {/* Dynamic score gauge */}
+        <div className="pro-score-ring">
+          <svg viewBox="0 0 160 160">
+            <circle
+              cx="80"
+              cy="80"
+              r="65"
+              className="score-track"
+            />
+
+            <circle
+              cx="80"
+              cy="80"
+              r="65"
+              className="score-progress"
+              style={{
+                strokeDashoffset: 408.4 - (408.4 * score / 100),
+              }}
+            />
+          </svg>
+
+          <div className="pro-score-number">
+            <span>{score}</span>
+            <small>OUT OF 100</small>
+          </div>
+        </div>
+
+        <div className="pro-score-caption">
+          {progress === 100 ? 'Strong match' : 'Analyzing resume'}
+        </div>
+
+        {/* Score meter */}
+        <div className="pro-score-meter">
+          <div
+            className="pro-score-meter-fill"
+            style={{ width: `${score}%` }}
+          />
+        </div>
+
+        <div className="pro-machine-status">
+          <span className="pro-status-dot" />
+          {progress === 100 ? 'Analysis complete' : 'Scanning...'}
+        </div>
+
+      </div>
+
+      {/* Analysis monitor */}
+      <div className="pro-analysis">
+
+        <div className="pro-analysis-header">
+          <div className="pro-analysis-icon">
+            <Sparkles size={18} />
+          </div>
+
+          <div>
+            <strong>AI Resume Analysis</strong>
+            <p>{stage}</p>
+          </div>
+
+          <span className="pro-live-badge">
+            <span />
+            LIVE
+          </span>
+        </div>
+
+        <div className="pro-analysis-progress">
+          <div className="pro-analysis-progress-top">
+            <span>Analysis progress</span>
+            <strong>{progress}%</strong>
+          </div>
+
+          <div className="pro-progress-track">
+            <div
+              className="pro-progress-fill"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="pro-checks">
+          {checks.map((item) => (
+            <div className="pro-check-row" key={item.name}>
+              <span>{item.name}</span>
+
+              <div className="pro-check-bar">
+                <div style={{ width: `${item.value}%` }} />
+              </div>
             </div>
           ))}
         </div>
+
+        <div className="pro-analysis-footer">
+          <ShieldCheck size={15} />
+          <span>
+            {progress === 100
+              ? 'Resume analysis completed'
+              : 'Analyzing securely in your browser'}
+          </span>
+        </div>
+
       </div>
+
     </div>
   );
 }

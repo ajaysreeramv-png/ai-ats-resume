@@ -7,9 +7,6 @@
   "functions": {
     "api/analyze.js": {
       "maxDuration": 60
-    },
-    "api/sample-resume.js": {
-      "maxDuration": 60
     }
   }
 }
